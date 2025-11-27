@@ -110,17 +110,57 @@ if page == "Explorateur":
     # Filtres
     col1, col2 = st.columns(2)
     with col1:
-        journaux = st.multiselect("Filtrer par Journal", options=df[COL_JOURNAL].unique())
+        search_term = st.text_input("Recherche", placeholder="Rechercher dans toutes les colonnes...")
     with col2:
         annees = st.multiselect("Filtrer par Année", options=sorted(df[COL_DATE].dt.year.unique()))
     
     df_filtered = df.copy()
-    if journaux:
-        df_filtered = df_filtered[df_filtered[COL_JOURNAL].isin(journaux)]
+    
+    # Filtre Recherche
+    if search_term:
+        mask = df_filtered.astype(str).apply(lambda x: x.str.contains(search_term, case=False, na=False)).any(axis=1)
+        df_filtered = df_filtered[mask]
+
+    # Filtre Année
     if annees:
         df_filtered = df_filtered[df_filtered[COL_DATE].dt.year.isin(annees)]
         
-    st.dataframe(df_filtered, use_container_width=True)
+    # Tri personnalisé pour le compte (X/Y)
+    def sort_key_compte(val):
+        try:
+            parts = str(val).split('/')
+            if len(parts) == 2:
+                return (int(parts[0]), int(parts[1]))
+            return (0, 0) # Fallback
+        except:
+            return (0, 0)
+
+    # On crée une colonne temporaire pour le tri
+    df_filtered['_sort_key'] = df_filtered[COL_COMPTE].apply(sort_key_compte)
+    df_filtered = df_filtered.sort_values('_sort_key').drop(columns=['_sort_key'])
+
+    # Configuration de l'affichage
+    column_config = {
+        COL_DATE: st.column_config.DateColumn(
+            "Date Facture",
+            format="DD/MM/YYYY"
+        ),
+        COL_DEBIT: st.column_config.NumberColumn(
+            "Montant",
+            format="%.2f €",
+            min_value=0,
+        ),
+        # Masquer les colonnes inutiles
+        "id": None,
+        COL_CREDIT: None,
+    }
+
+    st.dataframe(
+        df_filtered, 
+        use_container_width=True,
+        hide_index=True,
+        column_config=column_config
+    )
     st.caption(f"{len(df_filtered)} écritures affichées.")
 
 # --- Page Générateur de TCD ---

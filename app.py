@@ -7,14 +7,14 @@ import plotly.graph_objects as go
 # --- Configuration ---
 st.set_page_config(page_title="ComptaView", layout="wide")
 
-# Constantes pour les noms de colonnes (À ADAPTER PAR L'UTILISATEUR)
-TABLE_NAME = "[NOM_DE_TA_TABLE_SQL]"
-COL_DATE = "[NOM_COLONNE_DATE]"
-COL_JOURNAL = "[NOM_COLONNE_JOURNAL]"
-COL_COMPTE = "[NOM_COLONNE_COMPTE]"
-COL_LIBELLE = "[NOM_COLONNE_LIBELLE]"
-COL_DEBIT = "[NOM_COLONNE_DEBIT]"
-COL_CREDIT = "[NOM_COLONNE_CREDIT]"
+# Constantes pour les noms de colonnes (ADAPTÉ AU SCHÉMA)
+TABLE_NAME = "ecritures_comptables"
+COL_DATE = "date_facture"
+COL_JOURNAL = "nom_fichier"
+COL_COMPTE = "compte"
+COL_LIBELLE = "fournisseur"
+COL_DEBIT = "montant"
+COL_CREDIT = "credit_dummy" # Colonne virtuelle pour le crédit
 
 # --- Connexion BDD ---
 @st.cache_resource
@@ -70,11 +70,20 @@ def load_data():
         if not df.empty:
             if COL_DATE in df.columns:
                 df[COL_DATE] = pd.to_datetime(df[COL_DATE])
+            
+            # Création des colonnes manquantes (ex: Credit)
+            if COL_DEBIT not in df.columns:
+                df[COL_DEBIT] = 0.0
+            if COL_CREDIT not in df.columns:
+                df[COL_CREDIT] = 0.0
+                
             # Assurer que les montants sont numériques
-            if COL_DEBIT in df.columns:
-                df[COL_DEBIT] = pd.to_numeric(df[COL_DEBIT], errors='coerce').fillna(0)
-            if COL_CREDIT in df.columns:
-                df[COL_CREDIT] = pd.to_numeric(df[COL_CREDIT], errors='coerce').fillna(0)
+            df[COL_DEBIT] = pd.to_numeric(df[COL_DEBIT], errors='coerce').fillna(0)
+            df[COL_CREDIT] = pd.to_numeric(df[COL_CREDIT], errors='coerce').fillna(0)
+            
+            # Gestion des valeurs nulles pour le journal/fichier
+            if COL_JOURNAL in df.columns:
+                 df[COL_JOURNAL] = df[COL_JOURNAL].fillna('Inconnu')
                 
         return df
     except Exception as e:

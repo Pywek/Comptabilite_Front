@@ -16,3 +16,6 @@ ENV/
 # IDE
 .vscode/
 .idea/
+
+# Local scripts
+run_app.bat
